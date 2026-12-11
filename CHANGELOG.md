@@ -1,5 +1,11 @@
 # @devalexllc/interlock-auth
 
+## 0.3.1
+
+### Patch Changes
+
+- ccb09c7: Allow `normalizeClaims(payload, { includeTenancy: false })` to return empty `tenants` and `sites` without reading either claim. Existing calls continue to normalize all claims.
+
 ## 0.3.0
 
 ### Minor Changes
