@@ -113,6 +113,30 @@ describe("normalizeClaims", () => {
     );
   });
 
+  it.each(["tenant_ids", "sites"])("should skip reading %s when tenancy is disabled", (claim) => {
+    const payload = {
+      realm_access: { roles: ["user"] },
+      resource_access: { interlock: { roles: ["viewer"] } },
+      groups: ["NY"],
+      internal_groups: ["staff"],
+      tenant_ids: ["t1"],
+      sites: ["site-a"],
+    };
+    Object.defineProperty(payload, claim, {
+      get() {
+        throw new Error(`Unexpected read of ${claim}`);
+      },
+    });
+
+    expect(normalizeClaims(payload, { includeTenancy: false })).toEqual({
+      roles: ["user", "interlock:viewer"],
+      groups: ["NY"],
+      internal_groups: ["staff"],
+      tenants: [],
+      sites: [],
+    });
+  });
+
   it("should give empty lists for claims that are missing", () => {
     expect(normalizeClaims({ sub: "f3a1" })).toEqual(EMPTY);
   });

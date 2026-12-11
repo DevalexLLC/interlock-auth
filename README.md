@@ -109,6 +109,10 @@ default of `[]` is refused like any malformed claim. Like every entry, `./claims
 | `sites`                     | `sites`               | Throws `MalformedClaimError`       |
 | `internal_groups`           | `internal_groups`     | Dropped, as are non-string entries |
 
+By default, `normalizeClaims` reads all the claims above. Pass `{ includeTenancy: false }` as the
+second argument to leave `tenants` and `sites` empty without reading `tenant_ids` or `sites`.
+Payload validation and the mapping of roles and groups stay the same.
+
 Client roles carry their client's name, so `irongate-api:admin` never reads as a realm role named
 `admin`. A realm or client role whose own name holds `:` is dropped, so every entry splits one way
 at its last `:` and no realm role can pass for a client role; a client ID may hold `:`. Every list

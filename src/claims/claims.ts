@@ -166,9 +166,15 @@ const isVerifyResult = (value: Record<string, unknown>): boolean =>
  * non-empty string, is dropped rather than thrown on, which grants nothing. `sites` is checked
  * instead, because dropping it would widen access: a malformed one throws
  * `MalformedClaimError`, as does an argument that is not an object, is a list, is a promise, or
- * is a whole `jwtVerify` result. Pure.
+ * is a whole `jwtVerify` result.
+ *
+ * Set `includeTenancy` to false to leave `tenants` and `sites` empty without reading either
+ * `tenant_ids` or `sites`. The payload itself is still validated.
  */
-export function normalizeClaims(claims: object): NormalizedClaims {
+export function normalizeClaims(
+  claims: object,
+  { includeTenancy = true }: { includeTenancy?: boolean } = {},
+): NormalizedClaims {
   // A loosely typed caller can pass what is not a payload at all (a failed decode's `undefined`).
   // Refused like a malformed claim, so it is a 403 and not a `TypeError` that becomes a 500. Any
   // object other than a list is read, a class instance or a wrapped payload included, as before.
@@ -180,8 +186,8 @@ export function normalizeClaims(claims: object): NormalizedClaims {
   return {
     roles: [...new Set([...rolesOf(claims.realm_access), ...clientRoles(claims.resource_access)])],
     groups: strings(claims.groups),
-    tenants: strings(claims.tenant_ids),
-    sites: sitesOf(claims),
+    tenants: includeTenancy ? strings(claims.tenant_ids) : [],
+    sites: includeTenancy ? sitesOf(claims) : [],
     internal_groups: strings(claims.internal_groups),
   };
 }
