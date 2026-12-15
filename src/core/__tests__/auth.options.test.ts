@@ -156,6 +156,56 @@ describe("createKeycloakAuthOptions", () => {
     expect(options.secret).toBeUndefined();
   });
 
+  describe("trusted proxies", () => {
+    it("leaves the single-hop default intact and passes reviewed networks through", () => {
+      expect(build().advanced?.ipAddress).toBeUndefined();
+      const trustedProxies = ["10.0.0.4", "192.0.2.0/24", "2001:db8::/64"];
+      const options = build({}, { ...config(), trustedProxies });
+      expect(options.advanced?.ipAddress?.trustedProxies).toEqual(trustedProxies);
+    });
+
+    it.each([
+      "",
+      "*",
+      "example.org",
+      "10.0.0.1/",
+      "10.0.0.1/33",
+      "10.0.0.1/-1",
+      "fe80::1%eth0",
+      "::1/129",
+      "::ffff:192.0.2.1/96",
+    ])("rejects %s before initialization", (entry) => {
+      expect(() => build({}, { ...config(), trustedProxies: ["10.0.0.4", entry] })).toThrow(
+        "trustedProxies",
+      );
+    });
+
+    it("counts two clients behind the same trusted hop separately", async () => {
+      vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
+      const { options } = createMemoryAuthSetup({ ...config(), trustedProxies: ["10.0.0.0/24"] });
+      const auth = betterAuth({
+        ...options,
+        rateLimit: { enabled: true, customRules: { "/sign-in/social": { window: 10, max: 1 } } },
+      });
+      const start = async (client: string) =>
+        auth.handler(
+          new Request("https://interlock.test/api/auth/sign-in/social", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              origin: "https://interlock.test",
+              "x-forwarded-for": `${client}, 10.0.0.4`,
+            },
+            body: JSON.stringify({ provider: "keycloak" }),
+          }),
+        );
+      const first = await start("198.51.100.10");
+      expect(first.status).toBe(200);
+      expect((await start("198.51.100.10")).status).toBe(429);
+      expect((await start("198.51.100.11")).status).toBe(first.status);
+    });
+  });
+
   describe("the back-channel logout receiver", () => {
     it("should mount the receiver at its route and exempt it from the rate limiter", () => {
       const options = build();

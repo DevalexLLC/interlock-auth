@@ -186,6 +186,17 @@ of these, and a new host (the `./next` entry's applications) must meet them for 
   so a dispatched refresh can still store its rotated tokens. The termination grace must allow
   that long.
 
+### Sign-in limits behind proxies
+
+When more than one proxy forwards a request, set `KeycloakAuthConfig.trustedProxies`
+to the IPs or CIDRs of the trusted hops, for example `["192.0.2.10", "2001:db8::/64"]`.
+Better Auth reads `X-Forwarded-For` from the right and uses the first untrusted
+address for rate limiting. Restrict access to the application to the intended proxies
+and have the edge replace untrusted forwarding headers. Invalid entries prevent startup.
+
+Leave the field unset for a proxy that supplies a single client address. With a
+multi-address header and no trusted proxies, all clients share one sign-in allowance.
+
 ### Configuration vocabulary
 
 Hosts that read their configuration from the environment use these names, and
