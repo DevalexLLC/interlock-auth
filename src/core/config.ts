@@ -35,6 +35,8 @@ export interface KeycloakAuthConfig {
   };
   /** Exact origins, `scheme://host[:port]`, that Better Auth's origin check accepts. */
   trustedOrigins: string[];
+  /** Proxy IPs or CIDRs to strip from the right of X-Forwarded-For. */
+  trustedProxies?: string[];
   cookieNamePolicy: CookieNamePolicy;
 }
 

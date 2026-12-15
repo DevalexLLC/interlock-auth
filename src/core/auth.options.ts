@@ -1,5 +1,7 @@
 /** Keycloak owns user.username; Better Auth migrates the optional column and refreshes
  * mapped user fields on each login, including users created before this field existed. */
+import { isIP } from "node:net";
+
 import type { BetterAuthOptions } from "better-auth";
 import { genericOAuth, keycloak } from "better-auth/plugins/generic-oauth";
 import type { Kysely } from "kysely";
@@ -19,6 +21,19 @@ import { keycloakUserFields } from "./keycloak-user.js";
 import type { AuthLogger } from "./logger.js";
 import { backchannelLogout } from "./logout/backchannel.js";
 import { captureSignOut, finishSignOut } from "./logout/sign-out.js";
+
+// Better Auth treats an IPv4-mapped IPv6 address as a four-byte network.
+// Node accepts zone identifiers, which the proxy matcher does not support.
+function validProxy(entry: string): boolean {
+  const slash = entry.lastIndexOf("/");
+  const address = slash === -1 ? entry : entry.slice(0, slash);
+  const family = isIP(address);
+  if (!family || address.includes("%")) return false;
+  if (slash === -1) return true;
+  const bits = entry.slice(slash + 1);
+  const ipv4 = family === 4 || new URL(`http://[${address}]`).hostname.startsWith("[::ffff:");
+  return /^\d+$/.test(bits) && Number(bits) <= (ipv4 ? 32 : 128);
+}
 
 /**
  * `openid` is listed even though discovery would add it: when discovery fails
@@ -147,6 +162,10 @@ export function createKeycloakAuthOptions(
   if (!logger) {
     throw new Error("Better Auth needs a logger; the hooks and the receiver report through it");
   }
+  const { trustedProxies } = config;
+  if (trustedProxies?.some((entry) => !validProxy(entry))) {
+    throw new Error("trustedProxies must contain only IP addresses or CIDR ranges");
+  }
   const issuer = config.keycloak.issuer.replace(/\/+$/, "");
   const endpoint = (name: string) => `${issuer}/protocol/openid-connect/${name}`;
   const receiverRoute = receiverRouteOf(config);
@@ -210,6 +229,7 @@ export function createKeycloakAuthOptions(
     databaseHooks: { ...grantHooks(grants, logger), user: userFields.hooks },
     advanced: {
       ...cookieSettings(config.cookieNamePolicy, cookiePrefix),
+      ...(trustedProxies && { ipAddress: { trustedProxies: [...trustedProxies] } }),
       // Better Auth turns both checks off whenever NODE_ENV is `test` or TEST
       // is set. Pinned on so that neither the e2e suite nor a misconfigured
       // deployment runs without origin and callback URL validation.
