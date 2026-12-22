@@ -74,7 +74,7 @@
     "@vitejs/plugin-react": "6.0.2",
     "@vitest/coverage-v8": "4.1.11",
     "@vitest/ui": "4.1.11",
-    "better-auth": "1.7.7",
+    "better-auth": "1.7.16",
     "jsdom": "28.0.0",
     "kysely": "0.29.6",
     "lefthook": "2.1.9",
@@ -88,7 +88,7 @@
     "vitest": "4.1.11"
   },
   "peerDependencies": {
-    "better-auth": "1.7.7",
+    "better-auth": "1.7.16",
     "kysely": "^0.29.0",
     "react": ">=18.3.0 <20"
   },
